@@ -1,0 +1,943 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_CambioMedidor" targetNamespace="http://bpmn.io/schema/bpmn" exporter="bpmn-js (https://demo.bpmn.io)" exporterVersion="18.13.2">
+  <collaboration id="Collaboration_1">
+    <participant id="Pool_Empresa" name="ECAAAS ESP" processRef="Process_Empresa" />
+    <participant id="Pool_Fontanero" name="Funcionario" processRef="Process_Fontanero" />
+    <participant id="Pool_Usuario" name="Usuario" processRef="Process_Usuario" />
+    <messageFlow id="MF_NotificaUsuario" name="Notificación de cambio" sourceRef="Task_NotificarUsuario" targetRef="StartEvent_UsuarioRecibe" />
+    <messageFlow id="MF_UsuarioAutoriza" name="Autorización del usuario" sourceRef="Task_UsuarioDecide" targetRef="IntermEvent_RecibeRespuesta" />
+    <messageFlow id="MF_EnviarFontanero" name="Orden de revisión/cambio" sourceRef="Task_GenerarReporte" targetRef="StartEvent_Fontanero" />
+    <messageFlow id="MF_FontaneroReporta" name="Resultado de campo" sourceRef="Task_FontaneroReporta" targetRef="IntermEvent_RecibeResultado" />
+    <messageFlow id="MF_NotificaSinAutor" name="Notif. sin autorización (30 días)" sourceRef="Task_NotificarEspera" targetRef="CatchEvent_UsuarioEspera" />
+    <messageFlow id="MF_OrdenCambio" name="Orden de cambio aprobada" sourceRef="Task_EnviarOrdenCambio" targetRef="StartEvent_FontaneroCambio" />
+    <textAnnotation id="TextAnnotation_0w8j0gz">
+      <text>Es obligatorio el cambio, o puede pedir que lo revisen para verificar el estado del medidor</text>
+    </textAnnotation>
+    <association id="Association_18vti5q" associationDirection="None" sourceRef="Task_UsuarioDecide" targetRef="TextAnnotation_0w8j0gz" />
+  </collaboration>
+  <process id="Process_Empresa" isExecutable="false">
+    <laneSet id="LaneSet_Empresa">
+      <lane id="Lane_Gestion" name="Gestión de procesos">
+        <flowNodeRef>StartEvent_RevisionMedidor</flowNodeRef>
+        <flowNodeRef>StartEvent_ConsumoEnCero</flowNodeRef>
+        <flowNodeRef>Gateway_Disparadores</flowNodeRef>
+        <flowNodeRef>Task_GenerarReporte</flowNodeRef>
+        <flowNodeRef>IntermEvent_RecibeResultado</flowNodeRef>
+        <flowNodeRef>Gateway_RequiereCambio</flowNodeRef>
+        <flowNodeRef>EndEvent_SinCambio</flowNodeRef>
+        <flowNodeRef>Task_NotificarUsuario</flowNodeRef>
+        <flowNodeRef>IntermEvent_RecibeRespuesta</flowNodeRef>
+        <flowNodeRef>Gateway_Autoriza</flowNodeRef>
+        <flowNodeRef>Gateway_ModalidadPago</flowNodeRef>
+        <flowNodeRef>Task_RegistrarPagoTotal</flowNodeRef>
+        <flowNodeRef>Task_RegistrarFacturaVenta</flowNodeRef>
+        <flowNodeRef>Task_RegistrarCuotas</flowNodeRef>
+        <flowNodeRef>Gateway_JoinPago</flowNodeRef>
+        <flowNodeRef>Task_NotificarEspera</flowNodeRef>
+        <flowNodeRef>IntermEvent_Timer30Dias</flowNodeRef>
+        <flowNodeRef>Gateway_RespondeEn30</flowNodeRef>
+        <flowNodeRef>Task_EnviarOrdenCambio</flowNodeRef>
+        <flowNodeRef>Gateway_JoinCambio</flowNodeRef>
+        <flowNodeRef>Task_DescargarArcosis</flowNodeRef>
+        <flowNodeRef>Task_SubirInfoSistema</flowNodeRef>
+        <flowNodeRef>Task_CerrarOrden</flowNodeRef>
+        <flowNodeRef>EndEvent_Cerrado</flowNodeRef>
+        <flowNodeRef>StartEvent_Critica</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="StartEvent_RevisionMedidor" name="Revisión de medidor detecta cambio">
+      <outgoing>SF_Rev_Gateway</outgoing>
+    </startEvent>
+    <startEvent id="StartEvent_ConsumoEnCero" name="Consumo 0 registrado en el sistema">
+      <outgoing>SF_Cero_Gateway</outgoing>
+    </startEvent>
+    <inclusiveGateway id="Gateway_Disparadores" name="Disparador del proceso">
+      <incoming>SF_Rev_Gateway</incoming>
+      <incoming>SF_Cero_Gateway</incoming>
+      <incoming>SF_Critica_Gateway</incoming>
+      <outgoing>SF_Gateway_Reporte</outgoing>
+    </inclusiveGateway>
+    <task id="Task_GenerarReporte" name="Generar reporte y enviar orden de revisión al fontanero">
+      <incoming>SF_Gateway_Reporte</incoming>
+      <outgoing>SF_Reporte_EsperaResultado</outgoing>
+    </task>
+    <intermediateCatchEvent id="IntermEvent_RecibeResultado" name="Recibe resultado de campo (fontanero)">
+      <incoming>SF_Reporte_EsperaResultado</incoming>
+      <outgoing>SF_Resultado_GatewayRequiere</outgoing>
+      <messageEventDefinition id="MsgDef_RecibeResultado" />
+    </intermediateCatchEvent>
+    <exclusiveGateway id="Gateway_RequiereCambio" name="¿El medidor requiere cambio?">
+      <incoming>SF_Resultado_GatewayRequiere</incoming>
+      <outgoing>SF_RequiereSi_Notifica</outgoing>
+      <outgoing>SF_RequiereNo_Fin</outgoing>
+    </exclusiveGateway>
+    <endEvent id="EndEvent_SinCambio" name="No se requiere cambio. Proceso finalizado">
+      <incoming>SF_RequiereNo_Fin</incoming>
+    </endEvent>
+    <task id="Task_NotificarUsuario" name="Notificar al usuario para autorización de cambio">
+      <incoming>SF_RequiereSi_Notifica</incoming>
+      <outgoing>SF_Notifica_EsperaRespuesta</outgoing>
+    </task>
+    <intermediateCatchEvent id="IntermEvent_RecibeRespuesta" name="Recibe respuesta del usuario">
+      <incoming>SF_Notifica_EsperaRespuesta</incoming>
+      <incoming>SF_Loop_Renotifica</incoming>
+      <outgoing>SF_Respuesta_GatewayAutoriza</outgoing>
+      <messageEventDefinition id="MsgDef_RecibeRespuesta" />
+    </intermediateCatchEvent>
+    <exclusiveGateway id="Gateway_Autoriza" name="¿El usuario autoriza el cambio?">
+      <incoming>SF_Respuesta_GatewayAutoriza</incoming>
+      <outgoing>SF_AutorizaSi_Pago</outgoing>
+      <outgoing>SF_AutorizaNo_Espera</outgoing>
+    </exclusiveGateway>
+    <exclusiveGateway id="Gateway_ModalidadPago" name="¿Cómo cancela el medidor?">
+      <incoming>SF_AutorizaSi_Pago</incoming>
+      <outgoing>SF_Pago_Total</outgoing>
+      <outgoing>SF_Pago_Factura</outgoing>
+      <outgoing>SF_Pago_Cuotas</outgoing>
+    </exclusiveGateway>
+    <task id="Task_RegistrarPagoTotal" name="Registrar pago total: $230.600 medidor + $2.667 sello (puede pagar antes del plazo)">
+      <incoming>SF_Pago_Total</incoming>
+      <outgoing>SF_Total_Join</outgoing>
+    </task>
+    <task id="Task_RegistrarFacturaVenta" name="Registrar pago por factura de venta (no se incluye en el recibo de servicios)">
+      <incoming>SF_Pago_Factura</incoming>
+      <outgoing>SF_Factura_Join</outgoing>
+    </task>
+    <task id="Task_RegistrarCuotas" name="Registrar diferido a cuotas en el recibo (usuario puede cancelar la totalidad antes del # de cuotas)">
+      <incoming>SF_Pago_Cuotas</incoming>
+      <outgoing>SF_Cuotas_Join</outgoing>
+    </task>
+    <exclusiveGateway id="Gateway_JoinPago" name="Pago registrado">
+      <incoming>SF_Total_Join</incoming>
+      <incoming>SF_Factura_Join</incoming>
+      <incoming>SF_Cuotas_Join</incoming>
+      <outgoing>SF_JoinPago_OrdenCambio</outgoing>
+    </exclusiveGateway>
+    <task id="Task_NotificarEspera" name="Notificar al usuario: tiene 30 días para responder (obligación de la empresa)">
+      <incoming>SF_AutorizaNo_Espera</incoming>
+      <outgoing>SF_Espera_Timer</outgoing>
+    </task>
+    <intermediateCatchEvent id="IntermEvent_Timer30Dias" name="Esperar 30 días calendario">
+      <incoming>SF_Espera_Timer</incoming>
+      <outgoing>SF_Timer_GatewayResponde</outgoing>
+      <timerEventDefinition id="TimerDef_30Dias">
+        <timeDuration xsi:type="tFormalExpression">P30D</timeDuration>
+      </timerEventDefinition>
+    </intermediateCatchEvent>
+    <exclusiveGateway id="Gateway_RespondeEn30" name="¿El usuario respondió antes de 30 días?">
+      <incoming>SF_Timer_GatewayResponde</incoming>
+      <outgoing>SF_Responde_Loop</outgoing>
+      <outgoing>SF_NoResponde_CambioSinAutor</outgoing>
+    </exclusiveGateway>
+    <sequenceFlow id="SF_Responde_Loop" name="Sí respondió" sourceRef="Gateway_RespondeEn30" targetRef="IntermEvent_RecibeRespuesta" />
+    <task id="Task_EnviarOrdenCambio" name="Enviar orden de cambio al fontanero para ejecutar el trabajo">
+      <incoming>SF_JoinPago_OrdenCambio</incoming>
+      <incoming>SF_NoResponde_CambioSinAutor</incoming>
+      <outgoing>SF_OrdenCambio_EsperaFontanero</outgoing>
+    </task>
+    <intermediateCatchEvent id="Gateway_JoinCambio" name="Recibe confirmación de cambio ejecutado (fontanero)">
+      <incoming>SF_OrdenCambio_EsperaFontanero</incoming>
+      <outgoing>SF_JoinCambio_Arcosis</outgoing>
+      <messageEventDefinition id="MsgDef_CambioEjecutado" />
+    </intermediateCatchEvent>
+    <task id="Task_DescargarArcosis" name="Descargar orden en software Arcosis">
+      <incoming>SF_JoinCambio_Arcosis</incoming>
+      <outgoing>SF_Arcosis_Subir</outgoing>
+    </task>
+    <task id="Task_SubirInfoSistema" name="Subir información al sistema y registrar cuotas a cobrar (si aplica diferido)">
+      <incoming>SF_Arcosis_Subir</incoming>
+      <outgoing>SF_Subir_Cerrar</outgoing>
+    </task>
+    <task id="Task_CerrarOrden" name="Cerrar orden: proceso completado y solucionado">
+      <incoming>SF_Subir_Cerrar</incoming>
+      <outgoing>SF_Cerrar_Fin</outgoing>
+    </task>
+    <endEvent id="EndEvent_Cerrado" name="Proceso de cambio de medidor cerrado exitosamente">
+      <incoming>SF_Cerrar_Fin</incoming>
+    </endEvent>
+    <sequenceFlow id="SF_Rev_Gateway" sourceRef="StartEvent_RevisionMedidor" targetRef="Gateway_Disparadores" />
+    <sequenceFlow id="SF_Cero_Gateway" sourceRef="StartEvent_ConsumoEnCero" targetRef="Gateway_Disparadores" />
+    <sequenceFlow id="SF_Critica_Gateway" sourceRef="StartEvent_Critica" targetRef="Gateway_Disparadores" />
+    <sequenceFlow id="SF_Gateway_Reporte" sourceRef="Gateway_Disparadores" targetRef="Task_GenerarReporte" />
+    <sequenceFlow id="SF_Reporte_EsperaResultado" sourceRef="Task_GenerarReporte" targetRef="IntermEvent_RecibeResultado" />
+    <sequenceFlow id="SF_Resultado_GatewayRequiere" sourceRef="IntermEvent_RecibeResultado" targetRef="Gateway_RequiereCambio" />
+    <sequenceFlow id="SF_RequiereSi_Notifica" name="Sí requiere cambio" sourceRef="Gateway_RequiereCambio" targetRef="Task_NotificarUsuario" />
+    <sequenceFlow id="SF_RequiereNo_Fin" name="No requiere cambio" sourceRef="Gateway_RequiereCambio" targetRef="EndEvent_SinCambio" />
+    <sequenceFlow id="SF_Notifica_EsperaRespuesta" sourceRef="Task_NotificarUsuario" targetRef="IntermEvent_RecibeRespuesta" />
+    <sequenceFlow id="SF_Loop_Renotifica" name="Respuesta recibida (loop)" sourceRef="Gateway_RespondeEn30" targetRef="IntermEvent_RecibeRespuesta" />
+    <sequenceFlow id="SF_Respuesta_GatewayAutoriza" sourceRef="IntermEvent_RecibeRespuesta" targetRef="Gateway_Autoriza" />
+    <sequenceFlow id="SF_AutorizaSi_Pago" name="Autoriza" sourceRef="Gateway_Autoriza" targetRef="Gateway_ModalidadPago" />
+    <sequenceFlow id="SF_AutorizaNo_Espera" name="No autoriza" sourceRef="Gateway_Autoriza" targetRef="Task_NotificarEspera" />
+    <sequenceFlow id="SF_Pago_Total" name="Pago total inmediato" sourceRef="Gateway_ModalidadPago" targetRef="Task_RegistrarPagoTotal" />
+    <sequenceFlow id="SF_Pago_Factura" name="Factura de    venta" sourceRef="Gateway_ModalidadPago" targetRef="Task_RegistrarFacturaVenta" />
+    <sequenceFlow id="SF_Pago_Cuotas" name="Diferido en cuotas (recibo)" sourceRef="Gateway_ModalidadPago" targetRef="Task_RegistrarCuotas" />
+    <sequenceFlow id="SF_Total_Join" sourceRef="Task_RegistrarPagoTotal" targetRef="Gateway_JoinPago" />
+    <sequenceFlow id="SF_Factura_Join" sourceRef="Task_RegistrarFacturaVenta" targetRef="Gateway_JoinPago" />
+    <sequenceFlow id="SF_Cuotas_Join" sourceRef="Task_RegistrarCuotas" targetRef="Gateway_JoinPago" />
+    <sequenceFlow id="SF_JoinPago_OrdenCambio" sourceRef="Gateway_JoinPago" targetRef="Task_EnviarOrdenCambio" />
+    <sequenceFlow id="SF_Espera_Timer" sourceRef="Task_NotificarEspera" targetRef="IntermEvent_Timer30Dias" />
+    <sequenceFlow id="SF_Timer_GatewayResponde" sourceRef="IntermEvent_Timer30Dias" targetRef="Gateway_RespondeEn30" />
+    <sequenceFlow id="SF_NoResponde_CambioSinAutor" name="No respondió — empresa ejecuta cambio sin autorización" sourceRef="Gateway_RespondeEn30" targetRef="Task_EnviarOrdenCambio" />
+    <sequenceFlow id="SF_OrdenCambio_EsperaFontanero" sourceRef="Task_EnviarOrdenCambio" targetRef="Gateway_JoinCambio" />
+    <sequenceFlow id="SF_JoinCambio_Arcosis" sourceRef="Gateway_JoinCambio" targetRef="Task_DescargarArcosis" />
+    <sequenceFlow id="SF_Arcosis_Subir" sourceRef="Task_DescargarArcosis" targetRef="Task_SubirInfoSistema" />
+    <sequenceFlow id="SF_Subir_Cerrar" sourceRef="Task_SubirInfoSistema" targetRef="Task_CerrarOrden" />
+    <sequenceFlow id="SF_Cerrar_Fin" sourceRef="Task_CerrarOrden" targetRef="EndEvent_Cerrado" />
+    <startEvent id="StartEvent_Critica" name="Crítica detectada (lectura/consumo anormal)">
+      <outgoing>SF_Critica_Gateway</outgoing>
+    </startEvent>
+  </process>
+  <process id="Process_Fontanero" isExecutable="false">
+    <laneSet id="LaneSet_Fontanero">
+      <lane id="Lane_Campo" name="Trabajo de campo">
+        <flowNodeRef>StartEvent_Fontanero</flowNodeRef>
+        <flowNodeRef>Task_FontaneroAcude</flowNodeRef>
+        <flowNodeRef>Gateway_UsuarioPresente</flowNodeRef>
+        <flowNodeRef>Task_FontaneroRevisar</flowNodeRef>
+        <flowNodeRef>Task_FontaneroReporta</flowNodeRef>
+        <flowNodeRef>StartEvent_FontaneroCambio</flowNodeRef>
+        <flowNodeRef>Task_RealizarCambio</flowNodeRef>
+        <flowNodeRef>Task_InstalarMedidor</flowNodeRef>
+        <flowNodeRef>Task_VerificarGarantia</flowNodeRef>
+        <flowNodeRef>Task_ReportarCambioRealizado</flowNodeRef>
+        <flowNodeRef>EndEvent_FontaneroFin</flowNodeRef>
+        <flowNodeRef>EndEvent_FontaneroEspera</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="StartEvent_Fontanero" name="Recibe orden de revisión de la empresa">
+      <outgoing>SF_F_Start_Acude</outgoing>
+      <messageEventDefinition id="MsgDef_F_RecibeOrden" />
+    </startEvent>
+    <task id="Task_FontaneroAcude" name="Fontanero se acerca al domicilio del usuario">
+      <incoming>SF_F_Start_Acude</incoming>
+      <outgoing>SF_F_Acude_PresGateway</outgoing>
+    </task>
+    <exclusiveGateway id="Gateway_UsuarioPresente" name="¿Se encuentra el usuario en el domicilio?">
+      <incoming>SF_F_Acude_PresGateway</incoming>
+      <outgoing>SF_F_Presente_Revisa</outgoing>
+      <outgoing>SF_F_Ausente_Revisa</outgoing>
+    </exclusiveGateway>
+    <task id="Task_FontaneroRevisar" name="Inspeccionar y evaluar el estado del medidor en terreno">
+      <incoming>SF_F_Presente_Revisa</incoming>
+      <incoming>SF_F_Ausente_Revisa</incoming>
+      <outgoing>SF_F_Revisar_Reporta</outgoing>
+    </task>
+    <task id="Task_FontaneroReporta" name="Reportar resultado de la revisión a la empresa (requiere cambio o no)">
+      <incoming>SF_F_Revisar_Reporta</incoming>
+      <outgoing>SF_F_Reporta_Fin</outgoing>
+    </task>
+    <startEvent id="StartEvent_FontaneroCambio" name="Recibe orden de cambio de medidor aprobada">
+      <outgoing>SF_F_OrdenCambio_Realiza</outgoing>
+      <messageEventDefinition id="MsgDef_F_RecibeOrdenCambio" />
+    </startEvent>
+    <task id="Task_RealizarCambio" name="Retirar medidor antiguo del domicilio">
+      <incoming>SF_F_OrdenCambio_Realiza</incoming>
+      <outgoing>SF_F_Retira_Instala</outgoing>
+    </task>
+    <task id="Task_InstalarMedidor" name="Instalar el nuevo medidor y verificar funcionamiento correcto">
+      <incoming>SF_F_Retira_Instala</incoming>
+      <outgoing>SF_F_Instala_Garantia</outgoing>
+    </task>
+    <task id="Task_VerificarGarantia" name="Verificar y registrar garantía: 12 meses desde la instalación">
+      <incoming>SF_F_Instala_Garantia</incoming>
+      <outgoing>SF_F_Garantia_Reporta</outgoing>
+    </task>
+    <task id="Task_ReportarCambioRealizado" name="Reportar a la empresa: cambio ejecutado correctamente">
+      <incoming>SF_F_Garantia_Reporta</incoming>
+      <outgoing>SF_F_Reporta2_Fin</outgoing>
+    </task>
+    <endEvent id="EndEvent_FontaneroFin" name="Trabajo de campo finalizado">
+      <incoming>SF_F_Reporta2_Fin</incoming>
+    </endEvent>
+    <sequenceFlow id="SF_F_Start_Acude" sourceRef="StartEvent_Fontanero" targetRef="Task_FontaneroAcude" />
+    <sequenceFlow id="SF_F_Acude_PresGateway" sourceRef="Task_FontaneroAcude" targetRef="Gateway_UsuarioPresente" />
+    <sequenceFlow id="SF_F_Presente_Revisa" name="Usuario presente" sourceRef="Gateway_UsuarioPresente" targetRef="Task_FontaneroRevisar" />
+    <sequenceFlow id="SF_F_Ausente_Revisa" name="Usuario ausente (revisa igual)" sourceRef="Gateway_UsuarioPresente" targetRef="Task_FontaneroRevisar" />
+    <sequenceFlow id="SF_F_Revisar_Reporta" sourceRef="Task_FontaneroRevisar" targetRef="Task_FontaneroReporta" />
+    <sequenceFlow id="SF_F_Reporta_Fin" sourceRef="Task_FontaneroReporta" targetRef="EndEvent_FontaneroEspera" />
+    <sequenceFlow id="SF_F_OrdenCambio_Realiza" sourceRef="StartEvent_FontaneroCambio" targetRef="Task_RealizarCambio" />
+    <sequenceFlow id="SF_F_Retira_Instala" sourceRef="Task_RealizarCambio" targetRef="Task_InstalarMedidor" />
+    <sequenceFlow id="SF_F_Instala_Garantia" sourceRef="Task_InstalarMedidor" targetRef="Task_VerificarGarantia" />
+    <sequenceFlow id="SF_F_Garantia_Reporta" sourceRef="Task_VerificarGarantia" targetRef="Task_ReportarCambioRealizado" />
+    <sequenceFlow id="SF_F_Reporta2_Fin" sourceRef="Task_ReportarCambioRealizado" targetRef="EndEvent_FontaneroFin" />
+    <endEvent id="EndEvent_FontaneroEspera" name="Espera orden de cambio o cierre (sin cambio)">
+      <incoming>SF_F_Reporta_Fin</incoming>
+    </endEvent>
+  </process>
+  <process id="Process_Usuario" isExecutable="false">
+    <laneSet id="LaneSet_Usuario">
+      <lane id="Lane_UsuarioDecision" name="Decisión y pago">
+        <flowNodeRef>StartEvent_UsuarioRecibe</flowNodeRef>
+        <flowNodeRef>Gateway_UsuarioAutoriza</flowNodeRef>
+        <flowNodeRef>Task_UsuarioEligeModalidad</flowNodeRef>
+        <flowNodeRef>Gateway_ModalidadUsuario</flowNodeRef>
+        <flowNodeRef>Task_PagoTotalUsuario</flowNodeRef>
+        <flowNodeRef>Task_PagoFacturaUsuario</flowNodeRef>
+        <flowNodeRef>Task_PagoCuotasUsuario</flowNodeRef>
+        <flowNodeRef>Gateway_JoinModalidad</flowNodeRef>
+        <flowNodeRef>EndEvent_UsuarioAutorizo</flowNodeRef>
+        <flowNodeRef>Task_UsuarioResponde</flowNodeRef>
+        <flowNodeRef>Task_UsuarioDecide</flowNodeRef>
+        <flowNodeRef>CatchEvent_UsuarioEspera</flowNodeRef>
+        <flowNodeRef>EndEvent_UsuarioNoAutorizo</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="StartEvent_UsuarioRecibe" name="Recibe notificación de cambio de medidor">
+      <outgoing>SF_U_Recibe_Decide</outgoing>
+      <messageEventDefinition id="MsgDef_U_RecibeNotif" />
+    </startEvent>
+    <exclusiveGateway id="Gateway_UsuarioAutoriza" name="¿Autoriza el cambio?">
+      <incoming>SF_U_Decide_Gateway</incoming>
+      <outgoing>SF_U_Si_Modalidad</outgoing>
+      <outgoing>SF_U_No_NoAutoriza</outgoing>
+    </exclusiveGateway>
+    <task id="Task_UsuarioEligeModalidad" name="Elige cómo cancelará el valor del medidor y el sello">
+      <incoming>SF_U_Si_Modalidad</incoming>
+      <outgoing>SF_U_Modalidad_Gateway</outgoing>
+    </task>
+    <exclusiveGateway id="Gateway_ModalidadUsuario" name="¿Cómo lo financiará?">
+      <incoming>SF_U_Modalidad_Gateway</incoming>
+      <outgoing>SF_U_Mod_Total</outgoing>
+      <outgoing>SF_U_Mod_Factura</outgoing>
+      <outgoing>SF_U_Mod_Cuotas</outgoing>
+    </exclusiveGateway>
+    <task id="Task_PagoTotalUsuario" name="Cancela $230.600 (medidor) + $2.667 (sello) en un solo pago">
+      <incoming>SF_U_Mod_Total</incoming>
+      <outgoing>SF_U_Total_Join</outgoing>
+    </task>
+    <task id="Task_PagoFacturaUsuario" name="Cancela mediante factura de venta independiente del recibo">
+      <incoming>SF_U_Mod_Factura</incoming>
+      <outgoing>SF_U_Factura_Join</outgoing>
+    </task>
+    <task id="Task_PagoCuotasUsuario" name="Acepta cuotas diferidas en el recibo (puede pagar la totalidad anticipadamente)">
+      <incoming>SF_U_Mod_Cuotas</incoming>
+      <outgoing>SF_U_Cuotas_Join</outgoing>
+    </task>
+    <exclusiveGateway id="Gateway_JoinModalidad" name="Modalidad registrada">
+      <incoming>SF_U_Total_Join</incoming>
+      <incoming>SF_U_Factura_Join</incoming>
+      <incoming>SF_U_Cuotas_Join</incoming>
+      <outgoing>SF_U_Join_Fin</outgoing>
+    </exclusiveGateway>
+    <endEvent id="EndEvent_UsuarioAutorizo" name="Usuario autorizó y definió modalidad de pago">
+      <incoming>SF_U_Join_Fin</incoming>
+    </endEvent>
+    <task id="Task_UsuarioResponde" name="Decide si responde o no durante el período de 30 días">
+      <incoming>SF_U_Espera_Responde</incoming>
+      <outgoing>SF_U_Responde_Fin</outgoing>
+    </task>
+    <sequenceFlow id="SF_U_Recibe_Decide" sourceRef="StartEvent_UsuarioRecibe" targetRef="Task_UsuarioDecide" />
+    <sequenceFlow id="SF_U_Decide_Gateway" sourceRef="Task_UsuarioDecide" targetRef="Gateway_UsuarioAutoriza" />
+    <sequenceFlow id="SF_U_Si_Modalidad" name="Si autoriza" sourceRef="Gateway_UsuarioAutoriza" targetRef="Task_UsuarioEligeModalidad" />
+    <sequenceFlow id="SF_U_No_NoAutoriza" name="No autoriza" sourceRef="Gateway_UsuarioAutoriza" targetRef="CatchEvent_UsuarioEspera" />
+    <sequenceFlow id="SF_U_Modalidad_Gateway" sourceRef="Task_UsuarioEligeModalidad" targetRef="Gateway_ModalidadUsuario" />
+    <sequenceFlow id="SF_U_Mod_Total" name="Pago total" sourceRef="Gateway_ModalidadUsuario" targetRef="Task_PagoTotalUsuario" />
+    <sequenceFlow id="SF_U_Mod_Factura" name="Factura de    venta" sourceRef="Gateway_ModalidadUsuario" targetRef="Task_PagoFacturaUsuario" />
+    <sequenceFlow id="SF_U_Mod_Cuotas" name="Cuotas en    recibo" sourceRef="Gateway_ModalidadUsuario" targetRef="Task_PagoCuotasUsuario" />
+    <sequenceFlow id="SF_U_Total_Join" sourceRef="Task_PagoTotalUsuario" targetRef="Gateway_JoinModalidad" />
+    <sequenceFlow id="SF_U_Factura_Join" sourceRef="Task_PagoFacturaUsuario" targetRef="Gateway_JoinModalidad" />
+    <sequenceFlow id="SF_U_Cuotas_Join" sourceRef="Task_PagoCuotasUsuario" targetRef="Gateway_JoinModalidad" />
+    <sequenceFlow id="SF_U_Join_Fin" sourceRef="Gateway_JoinModalidad" targetRef="EndEvent_UsuarioAutorizo" />
+    <sequenceFlow id="SF_U_Espera_Responde" sourceRef="CatchEvent_UsuarioEspera" targetRef="Task_UsuarioResponde" />
+    <sequenceFlow id="SF_U_Responde_Fin" sourceRef="Task_UsuarioResponde" targetRef="EndEvent_UsuarioNoAutorizo" />
+    <task id="Task_UsuarioDecide" name="Decide si autoriza el cambio de medidor y manera de cancelarlo">
+      <incoming>SF_U_Recibe_Decide</incoming>
+      <outgoing>SF_U_Decide_Gateway</outgoing>
+    </task>
+    <intermediateCatchEvent id="CatchEvent_UsuarioEspera" name="Recibe notificación: tiene 30 días para responder">
+      <incoming>SF_U_No_NoAutoriza</incoming>
+      <outgoing>SF_U_Espera_Responde</outgoing>
+      <messageEventDefinition id="MsgDef_U_Espera" />
+    </intermediateCatchEvent>
+    <endEvent id="EndEvent_UsuarioNoAutorizo" name="No autorizó. La empresa puede ejecutar el cambio tras 30 días sin respuesta">
+      <incoming>SF_U_Responde_Fin</incoming>
+    </endEvent>
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+      <bpmndi:BPMNShape id="Shape_Pool_Empresa" bpmnElement="Pool_Empresa" isHorizontal="true">
+        <dc:Bounds x="130" y="80" width="1600" height="700" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Gestion" bpmnElement="Lane_Gestion" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1570" height="700" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_Rev" bpmnElement="StartEvent_RevisionMedidor">
+        <dc:Bounds x="202" y="162" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="181" y="205" width="79" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_Cero" bpmnElement="StartEvent_ConsumoEnCero">
+        <dc:Bounds x="202" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="182" y="305" width="77" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_Critica" bpmnElement="StartEvent_Critica">
+        <dc:Bounds x="202" y="362" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="197" y="410" width="85" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Dispar" bpmnElement="Gateway_Disparadores" isMarkerVisible="true">
+        <dc:Bounds x="305" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="285" y="312" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Reporte" bpmnElement="Task_GenerarReporte">
+        <dc:Bounds x="410" y="240" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_IntermRecResultado" bpmnElement="IntermEvent_RecibeResultado">
+        <dc:Bounds x="632" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="608" y="320" width="83" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_RequiereCambio" bpmnElement="Gateway_RequiereCambio" isMarkerVisible="true">
+        <dc:Bounds x="730" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="710" y="312" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_SinCambio" bpmnElement="EndEvent_SinCambio">
+        <dc:Bounds x="832" y="162" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="879" y="160" width="82" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Notifica" bpmnElement="Task_NotificarUsuario">
+        <dc:Bounds x="840" y="240" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_IntermRespuesta" bpmnElement="IntermEvent_RecibeRespuesta">
+        <dc:Bounds x="1062" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1037" y="224.5" width="86" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Autoriza" bpmnElement="Gateway_Autoriza" isMarkerVisible="true">
+        <dc:Bounds x="1160" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1140" y="312" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Modalidad" bpmnElement="Gateway_ModalidadPago" isMarkerVisible="true">
+        <dc:Bounds x="1270" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1225" y="296" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_PagoTotal" bpmnElement="Task_RegistrarPagoTotal">
+        <dc:Bounds x="1370" y="130" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Factura" bpmnElement="Task_RegistrarFacturaVenta">
+        <dc:Bounds x="1370" y="240" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Cuotas" bpmnElement="Task_RegistrarCuotas">
+        <dc:Bounds x="1370" y="350" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_JoinPago" bpmnElement="Gateway_JoinPago" isMarkerVisible="true">
+        <dc:Bounds x="1590" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1571" y="303" width="78" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Espera" bpmnElement="Task_NotificarEspera">
+        <dc:Bounds x="1220" y="430" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Timer30" bpmnElement="IntermEvent_Timer30Dias">
+        <dc:Bounds x="1432" y="452" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1410" y="495" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Responde" bpmnElement="Gateway_RespondeEn30" isMarkerVisible="true">
+        <dc:Bounds x="1530" y="450" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1526" y="410" width="79" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_OrdenCambio" bpmnElement="Task_EnviarOrdenCambio">
+        <dc:Bounds x="1660" y="240" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_JoinCambio" bpmnElement="Gateway_JoinCambio">
+        <dc:Bounds x="1662" y="452" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1626" y="495" width="87" height="53" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Arcosis" bpmnElement="Task_DescargarArcosis">
+        <dc:Bounds x="1740" y="430" width="160" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Subir" bpmnElement="Task_SubirInfoSistema">
+        <dc:Bounds x="1740" y="550" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Cerrar" bpmnElement="Task_CerrarOrden">
+        <dc:Bounds x="1740" y="670" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Cerrado" bpmnElement="EndEvent_Cerrado">
+        <dc:Bounds x="1842" y="852" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1759" y="833" width="81" height="53" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Rev_GW" bpmnElement="SF_Rev_Gateway">
+        <di:waypoint x="238" y="180" />
+        <di:waypoint x="305" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Cero_GW" bpmnElement="SF_Cero_Gateway">
+        <di:waypoint x="238" y="280" />
+        <di:waypoint x="305" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Critica_GW" bpmnElement="SF_Critica_Gateway">
+        <di:waypoint x="238" y="380" />
+        <di:waypoint x="305" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_GW_Reporte" bpmnElement="SF_Gateway_Reporte">
+        <di:waypoint x="355" y="280" />
+        <di:waypoint x="410" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Reporte_Interm" bpmnElement="SF_Reporte_EsperaResultado">
+        <di:waypoint x="570" y="280" />
+        <di:waypoint x="632" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Interm_GWReq" bpmnElement="SF_Resultado_GatewayRequiere">
+        <di:waypoint x="668" y="280" />
+        <di:waypoint x="730" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_GWReq_Notifica" bpmnElement="SF_RequiereSi_Notifica">
+        <di:waypoint x="780" y="280" />
+        <di:waypoint x="840" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_GWReq_Fin" bpmnElement="SF_RequiereNo_Fin">
+        <di:waypoint x="755" y="255" />
+        <di:waypoint x="755" y="180" />
+        <di:waypoint x="832" y="180" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="691" y="196" width="58" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Notifica_Interm" bpmnElement="SF_Notifica_EsperaRespuesta">
+        <di:waypoint x="1000" y="280" />
+        <di:waypoint x="1062" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Loop_Renotifica" bpmnElement="SF_Loop_Renotifica">
+        <di:waypoint x="1555" y="475" />
+        <di:waypoint x="1555" y="540" />
+        <di:waypoint x="1080" y="540" />
+        <di:waypoint x="1080" y="298" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1204" y="546" width="71" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_IntermResp_GWAut" bpmnElement="SF_Respuesta_GatewayAutoriza">
+        <di:waypoint x="1098" y="280" />
+        <di:waypoint x="1160" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_GWAut_Pago" bpmnElement="SF_AutorizaSi_Pago">
+        <di:waypoint x="1210" y="280" />
+        <di:waypoint x="1270" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1221" y="255" width="40" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_GWAut_Espera" bpmnElement="SF_AutorizaNo_Espera">
+        <di:waypoint x="1185" y="305" />
+        <di:waypoint x="1185" y="470" />
+        <di:waypoint x="1220" y="470" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1161" y="378" width="57" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Mod_Total" bpmnElement="SF_Pago_Total">
+        <di:waypoint x="1295" y="255" />
+        <di:waypoint x="1295" y="170" />
+        <di:waypoint x="1370" y="170" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1304" y="176" width="51" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Mod_Factura" bpmnElement="SF_Pago_Factura">
+        <di:waypoint x="1320" y="280" />
+        <di:waypoint x="1370" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1312" y="256" width="56" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Mod_Cuotas" bpmnElement="SF_Pago_Cuotas">
+        <di:waypoint x="1295" y="305" />
+        <di:waypoint x="1295" y="390" />
+        <di:waypoint x="1370" y="390" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1285" y="356" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Total_Join" bpmnElement="SF_Total_Join">
+        <di:waypoint x="1530" y="170" />
+        <di:waypoint x="1615" y="170" />
+        <di:waypoint x="1615" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Factura_Join" bpmnElement="SF_Factura_Join">
+        <di:waypoint x="1530" y="280" />
+        <di:waypoint x="1590" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Cuotas_Join" bpmnElement="SF_Cuotas_Join">
+        <di:waypoint x="1530" y="390" />
+        <di:waypoint x="1615" y="390" />
+        <di:waypoint x="1615" y="305" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Join_OrdenCambio" bpmnElement="SF_JoinPago_OrdenCambio">
+        <di:waypoint x="1640" y="280" />
+        <di:waypoint x="1660" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Espera_Timer" bpmnElement="SF_Espera_Timer">
+        <di:waypoint x="1380" y="470" />
+        <di:waypoint x="1432" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Timer_GWResp" bpmnElement="SF_Timer_GatewayResponde">
+        <di:waypoint x="1468" y="470" />
+        <di:waypoint x="1530" y="475" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_NoResp_Orden" bpmnElement="SF_NoResponde_CambioSinAutor">
+        <di:waypoint x="1580" y="475" />
+        <di:waypoint x="1740" y="475" />
+        <di:waypoint x="1740" y="320" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1639" y="393" width="82" height="53" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_OrdenCambio_Join" bpmnElement="SF_OrdenCambio_EsperaFontanero">
+        <di:waypoint x="1820" y="280" />
+        <di:waypoint x="1860" y="280" />
+        <di:waypoint x="1860" y="470" />
+        <di:waypoint x="1698" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Join_Arcosis" bpmnElement="SF_JoinCambio_Arcosis">
+        <di:waypoint x="1698" y="470" />
+        <di:waypoint x="1740" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Arcosis_Subir" bpmnElement="SF_Arcosis_Subir">
+        <di:waypoint x="1820" y="510" />
+        <di:waypoint x="1820" y="550" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Subir_Cerrar" bpmnElement="SF_Subir_Cerrar">
+        <di:waypoint x="1820" y="630" />
+        <di:waypoint x="1820" y="670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Cerrar_Fin" bpmnElement="SF_Cerrar_Fin">
+        <di:waypoint x="1820" y="750" />
+        <di:waypoint x="1860" y="750" />
+        <di:waypoint x="1860" y="852" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Shape_Pool_Fontanero" bpmnElement="Pool_Fontanero" isHorizontal="true">
+        <dc:Bounds x="130" y="820" width="1600" height="340" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Campo" bpmnElement="Lane_Campo" isHorizontal="true">
+        <dc:Bounds x="160" y="820" width="1570" height="340" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_Start" bpmnElement="StartEvent_Fontanero">
+        <dc:Bounds x="422" y="932" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="400" y="975" width="81" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_Acude" bpmnElement="Task_FontaneroAcude">
+        <dc:Bounds x="510" y="910" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_GW_Pres" bpmnElement="Gateway_UsuarioPresente" isMarkerVisible="true">
+        <dc:Bounds x="730" y="925" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="667" y="970" width="85" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_Revisar" bpmnElement="Task_FontaneroRevisar">
+        <dc:Bounds x="840" y="910" width="160" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_Reporta" bpmnElement="Task_FontaneroReporta">
+        <dc:Bounds x="1060" y="910" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_StartCambio" bpmnElement="StartEvent_FontaneroCambio">
+        <dc:Bounds x="1372" y="932" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="975" width="80" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_Realiza" bpmnElement="Task_RealizarCambio">
+        <dc:Bounds x="1460" y="910" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_Instala" bpmnElement="Task_InstalarMedidor">
+        <dc:Bounds x="1460" y="1020" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_Garantia" bpmnElement="Task_VerificarGarantia">
+        <dc:Bounds x="1460" y="1100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_ReportaCambio" bpmnElement="Task_ReportarCambioRealizado">
+        <dc:Bounds x="1660" y="910" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_Fin" bpmnElement="EndEvent_FontaneroFin">
+        <dc:Bounds x="1862" y="932" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1840" y="975" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_F_EndEspera" bpmnElement="EndEvent_FontaneroEspera">
+        <dc:Bounds x="1292" y="932" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1269" y="880" width="82" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_F_Start_Acude" bpmnElement="SF_F_Start_Acude">
+        <di:waypoint x="458" y="950" />
+        <di:waypoint x="510" y="950" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Acude_GW" bpmnElement="SF_F_Acude_PresGateway">
+        <di:waypoint x="670" y="950" />
+        <di:waypoint x="730" y="950" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Pres_Revisa" bpmnElement="SF_F_Presente_Revisa">
+        <di:waypoint x="780" y="950" />
+        <di:waypoint x="840" y="950" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Aus_Revisa" bpmnElement="SF_F_Ausente_Revisa">
+        <di:waypoint x="755" y="975" />
+        <di:waypoint x="755" y="1010" />
+        <di:waypoint x="840" y="1010" />
+        <di:waypoint x="840" y="975" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="757" y="1016" width="81" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Revisa_Reporta" bpmnElement="SF_F_Revisar_Reporta">
+        <di:waypoint x="1000" y="950" />
+        <di:waypoint x="1060" y="950" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Reporta_EndEsp" bpmnElement="SF_F_Reporta_Fin">
+        <di:waypoint x="1220" y="950" />
+        <di:waypoint x="1292" y="950" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_StartCambio_Realiza" bpmnElement="SF_F_OrdenCambio_Realiza">
+        <di:waypoint x="1408" y="950" />
+        <di:waypoint x="1460" y="950" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Realiza_Instala" bpmnElement="SF_F_Retira_Instala">
+        <di:waypoint x="1540" y="990" />
+        <di:waypoint x="1540" y="1020" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Instala_Garantia" bpmnElement="SF_F_Instala_Garantia">
+        <di:waypoint x="1540" y="1100" />
+        <di:waypoint x="1540" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Garantia_Reporta" bpmnElement="SF_F_Garantia_Reporta">
+        <di:waypoint x="1620" y="1140" />
+        <di:waypoint x="1740" y="1140" />
+        <di:waypoint x="1740" y="990" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_ReportaCambio_Fin" bpmnElement="SF_F_Reporta2_Fin">
+        <di:waypoint x="1820" y="950" />
+        <di:waypoint x="1862" y="950" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Shape_Pool_Usuario" bpmnElement="Pool_Usuario" isHorizontal="true">
+        <dc:Bounds x="130" y="1200" width="1600" height="360" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_UsuarioDecision" bpmnElement="Lane_UsuarioDecision" isHorizontal="true">
+        <dc:Bounds x="160" y="1200" width="1570" height="360" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_Start" bpmnElement="StartEvent_UsuarioRecibe">
+        <dc:Bounds x="862" y="1322" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="840" y="1365" width="80" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_GW_Autoriza" bpmnElement="Gateway_UsuarioAutoriza" isMarkerVisible="true">
+        <dc:Bounds x="1170" y="1315" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1130" y="1366" width="60" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_EligeModalidad" bpmnElement="Task_UsuarioEligeModalidad">
+        <dc:Bounds x="1270" y="1300" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_GW_Modalidad" bpmnElement="Gateway_ModalidadUsuario" isMarkerVisible="true">
+        <dc:Bounds x="1490" y="1315" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1453" y="1356" width="53" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_PagoTotal" bpmnElement="Task_PagoTotalUsuario">
+        <dc:Bounds x="1590" y="1210" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_Factura" bpmnElement="Task_PagoFacturaUsuario">
+        <dc:Bounds x="1590" y="1300" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_Cuotas" bpmnElement="Task_PagoCuotasUsuario">
+        <dc:Bounds x="1590" y="1390" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_JoinModalidad" bpmnElement="Gateway_JoinModalidad" isMarkerVisible="true">
+        <dc:Bounds x="1810" y="1315" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_EndAutorizo" bpmnElement="EndEvent_UsuarioAutorizo">
+        <dc:Bounds x="1912" y="1322" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1890" y="1365" width="80" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_Responde" bpmnElement="Task_UsuarioResponde">
+        <dc:Bounds x="1280" y="1410" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_Decide" bpmnElement="Task_UsuarioDecide">
+        <dc:Bounds x="950" y="1300" width="160" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_Espera" bpmnElement="CatchEvent_UsuarioEspera">
+        <dc:Bounds x="1212" y="1432" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1192" y="1475" width="76" height="53" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_U_EndNoAutorizo" bpmnElement="EndEvent_UsuarioNoAutorizo">
+        <dc:Bounds x="1497" y="1442" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1470" y="1485" width="90" height="66" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_U_Start_Decide" bpmnElement="SF_U_Recibe_Decide">
+        <di:waypoint x="898" y="1340" />
+        <di:waypoint x="950" y="1340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Decide_GW" bpmnElement="SF_U_Decide_Gateway">
+        <di:waypoint x="1110" y="1340" />
+        <di:waypoint x="1170" y="1340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Si_Modalidad" bpmnElement="SF_U_Si_Modalidad">
+        <di:waypoint x="1220" y="1340" />
+        <di:waypoint x="1270" y="1340" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1214" y="1315" width="52" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_No_Espera" bpmnElement="SF_U_No_NoAutoriza">
+        <di:waypoint x="1195" y="1365" />
+        <di:waypoint x="1195" y="1450" />
+        <di:waypoint x="1212" y="1450" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1211" y="1399" width="57" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Modalidad_GW" bpmnElement="SF_U_Modalidad_Gateway">
+        <di:waypoint x="1430" y="1340" />
+        <di:waypoint x="1490" y="1340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Mod_Total" bpmnElement="SF_U_Mod_Total">
+        <di:waypoint x="1515" y="1315" />
+        <di:waypoint x="1515" y="1250" />
+        <di:waypoint x="1590" y="1250" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1524" y="1233" width="51" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Mod_Factura" bpmnElement="SF_U_Mod_Factura">
+        <di:waypoint x="1540" y="1340" />
+        <di:waypoint x="1590" y="1340" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1532" y="1314" width="56" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Mod_Cuotas" bpmnElement="SF_U_Mod_Cuotas">
+        <di:waypoint x="1515" y="1365" />
+        <di:waypoint x="1515" y="1430" />
+        <di:waypoint x="1590" y="1430" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1527" y="1405" width="54" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Total_Join" bpmnElement="SF_U_Total_Join">
+        <di:waypoint x="1750" y="1250" />
+        <di:waypoint x="1835" y="1250" />
+        <di:waypoint x="1835" y="1315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Factura_Join" bpmnElement="SF_U_Factura_Join">
+        <di:waypoint x="1750" y="1340" />
+        <di:waypoint x="1810" y="1340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Cuotas_Join" bpmnElement="SF_U_Cuotas_Join">
+        <di:waypoint x="1750" y="1430" />
+        <di:waypoint x="1835" y="1430" />
+        <di:waypoint x="1835" y="1365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Join_Fin" bpmnElement="SF_U_Join_Fin">
+        <di:waypoint x="1860" y="1340" />
+        <di:waypoint x="1912" y="1340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Espera_Responde" bpmnElement="SF_U_Espera_Responde">
+        <di:waypoint x="1248" y="1450" />
+        <di:waypoint x="1280" y="1450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_U_Responde_Fin" bpmnElement="SF_U_Responde_Fin">
+        <di:waypoint x="1440" y="1450" />
+        <di:waypoint x="1469" y="1450" />
+        <di:waypoint x="1469" y="1460" />
+        <di:waypoint x="1497" y="1460" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_18vti5q_di" bpmnElement="Association_18vti5q">
+        <di:waypoint x="1002" y="1380" />
+        <di:waypoint x="981" y="1410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_MF_NotificaUsuario" bpmnElement="MF_NotificaUsuario" messageVisibleKind="non_initiating">
+        <di:waypoint x="920" y="320" />
+        <di:waypoint x="920" y="580" />
+        <di:waypoint x="880" y="580" />
+        <di:waypoint x="880" y="1322" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="843" y="536" width="73" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_MF_UsuarioAutoriza" bpmnElement="MF_UsuarioAutoriza" messageVisibleKind="non_initiating">
+        <di:waypoint x="1080" y="1300" />
+        <di:waypoint x="1080" y="298" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1041" y="329" width="78" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_MF_EnviarFontanero" bpmnElement="MF_EnviarFontanero" messageVisibleKind="non_initiating">
+        <di:waypoint x="490" y="320" />
+        <di:waypoint x="490" y="700" />
+        <di:waypoint x="440" y="700" />
+        <di:waypoint x="440" y="932" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_MF_FontaneroReporta" bpmnElement="MF_FontaneroReporta" messageVisibleKind="non_initiating">
+        <di:waypoint x="1140" y="910" />
+        <di:waypoint x="1140" y="700" />
+        <di:waypoint x="650" y="700" />
+        <di:waypoint x="650" y="298" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="917" y="675" width="65" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_MF_NotificaSinAutor" bpmnElement="MF_NotificaSinAutor" messageVisibleKind="non_initiating">
+        <di:waypoint x="1230" y="510" />
+        <di:waypoint x="1230" y="1432" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1230" y="960" width="79" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_MF_OrdenCambio" bpmnElement="MF_OrdenCambio" messageVisibleKind="non_initiating">
+        <di:waypoint x="1740" y="320" />
+        <di:waypoint x="1740" y="800" />
+        <di:waypoint x="1390" y="800" />
+        <di:waypoint x="1390" y="932" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1523" y="766" width="85" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="TextAnnotation_0w8j0gz_di" bpmnElement="TextAnnotation_0w8j0gz">
+        <dc:Bounds x="920" y="1410" width="219.99999999999997" height="55.32467532467533" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

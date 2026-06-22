@@ -1,0 +1,14 @@
+REPORTE DE ANÁLISIS DE PROCESS MINING
+Generado: 2026-06-18 08:57:06.283401
+Total casos: 327
+Total variantes: 2
+
+VARIANTES:
+  OT registrada en Arcosis -> Instalacion del medidor nuevo -> Retiro del medidor antiguo -> Cierre de la OT en Arcosis | 325 casos | 99.4%
+  OT registrada en Arcosis -> Instalacion del medidor nuevo -> Cierre de la OT en Arcosis | 2 casos | 0.6%
+
+FRECUENCIA DE ACTIVIDADES:
+  OT registrada en Arcosis: 327
+  Instalacion del medidor nuevo: 327
+  Cierre de la OT en Arcosis: 327
+  Retiro del medidor antiguo: 325

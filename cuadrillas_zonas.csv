@@ -1,0 +1,12 @@
+codigo_cuadrilla,zona_geografica,descripcion
+A24,Zona Centro-Sur,Cuadrilla operativa sector Centro-Sur (barrios CL 8-14 CRA 14-19)
+A27,Zona Noroccidental,Cuadrilla operativa sector Nor-occidental (barrios CL 25-31 CRA 17-21)
+A43,Zona Centro-Norte,Cuadrilla operativa sector Centro-Norte (barrios CL 25-31)
+A46,Zona Centro,Cuadrilla operativa sector Centro (barrios CL 11-22 CRA 17-21)
+A48,Zona Sur,Cuadrilla operativa sector Sur (barrios CL 15-25 CRA 29-37)
+A49,Zona Centro-Oriente,Cuadrilla operativa sector Centro-Oriente (barrios CL 25-36 CRA 3-16)
+A50,Zona Sur-Oriente,Cuadrilla operativa sector Sur-Oriente (barrios CL 15-24 CRA 23-28)
+A51,Zona Centro-Sur 2,Cuadrilla operativa sector Centro-Sur 2 (barrios CL 15-22 CRA 7-14)
+C26,Zona Norte,Cuadrilla operativa sector Norte (barrios CL 25-33 CRA 1-14)
+F05,Zona Centro-Norte 2,Cuadrilla operativa sector Centro-Norte 2 (barrios CL 28-33 CRA 1-14)
+INA,Sin asignar,Código temporal — OTs de retiro a solicitud usuario sin cuadrilla formal asignada

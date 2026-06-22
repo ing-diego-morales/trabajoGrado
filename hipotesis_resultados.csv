@@ -1,0 +1,6 @@
+﻿hipotesis_id,prueba,estadistico,valor_p,gl_n,decision,interpretacion
+H1,Chi-cuadrado,425.8532,0.0,"gl=2, n=327",Rechazar H0,"Distribución observada: {'Programado': np.int64(284), 'Correctivo': np.int64(37), 'Otro': np.int64(6)}. La distribución es altamente NO uniforme (χ²=425.9 >> 5.991). El proceso es predominantemente de mantenimiento planificado."
+H2,Kruskal-Wallis,18.5464,0.017483,k=9 cuadrillas con n≥3 días,Rechazar H0,La productividad diaria varía entre cuadrillas. Diferencias estadísticamente significativas (p<0.05). Ver KPI-02 para ranking de productividad.
+H3,Prueba Z de proporción,3.6411,0.000136,n=327,Rechazar H0,"p̂=0.9939, IC 95%=[0.985, 1.002]. Tasa de casos completos confirma el estándar ≥ 95% con 95% de confianza."
+H4,Kruskal-Wallis,543.0636,0.0,k=7 marcas con n≥5,Rechazar H0,Compara la antigüedad de medidores retirados entre marcas. Existen diferencias significativas de antigüedad entre marcas. Ver KPI-08 para promedios por marca.
+H5,Z-score / Control Chart 3σ,-0.8137,,n=5 meses,No rechazar H0,Mes más bajo: 2026-02 con Z=-0.814. No supera el umbral 3σ pero es operativamente significativa. La caída del 97.5% en feb 2026 es el hallazgo operativo más valioso del proyecto.
